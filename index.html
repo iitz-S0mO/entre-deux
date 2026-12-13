@@ -593,13 +593,30 @@ function drawCrownZoom(p){
   for(const [x,c,r] of [[0,"#ec3d55",.16],[-.55,"#62b6cb",.1],[.55,"#62b6cb",.1]]){cx.fillStyle=c;cx.beginPath();cx.arc(x*s,s*.08,r*s,0,7);cx.fill()}
   cx.restore();
 }
+// Huées de foule : plusieurs voix graves qui font « ouh », filtrées comme une voyelle, avec un léger tremblement.
+function boo(dur=2.2,voices=9){
+  const c=ac();if(!c)return;
+  const t=c.currentTime+.05,out=c.createGain(),bp=c.createBiquadFilter(),lp=c.createBiquadFilter();
+  bp.type="bandpass";bp.frequency.value=380;bp.Q.value=1.1;lp.type="lowpass";lp.frequency.value=950;
+  out.gain.setValueAtTime(.0001,t);out.gain.exponentialRampToValueAtTime(.5,t+.35);out.gain.setValueAtTime(.5,t+dur-.6);out.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  bp.connect(lp).connect(out).connect(c.destination);
+  for(let i=0;i<voices;i++){
+    const o=c.createOscillator(),g=c.createGain(),lfo=c.createOscillator(),lg=c.createGain(),f=rnd(95,200),st=t+rnd(0,.35);
+    o.type="sawtooth";o.frequency.setValueAtTime(f,st);o.frequency.linearRampToValueAtTime(f*.82,t+dur);
+    lfo.frequency.value=rnd(4,7);lg.gain.value=f*.02;lfo.connect(lg).connect(o.frequency);
+    g.gain.value=.12/Math.sqrt(voices)*3;o.connect(g).connect(bp);
+    o.start(st);lfo.start(st);o.stop(t+dur+.05);lfo.stop(t+dur+.05);
+  }
+  noise(dur,{v:.08,f:500,q:.8});
+}
+let lastSplat=0;
 function thunder(at=0){noise(.25,{v:.6,f:900,q:.4,at});noise(2.2,{v:.55,f:70,q:.35,at:at+.05});tone(45,1.6,{type:"sawtooth",v:.12,to:30,at:at+.05})}
 function loop(){
   cx.clearRect(0,0,innerWidth,innerHeight);
   parts=parts.filter(p=>p.life>0&&p.y<innerHeight+80);
   for(const p of parts){
     p.t++;p.life--;p.vy+=p.g;p.vx*=p.drag;p.vy*=p.drag;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;
-    if(p.k==="tomato"&&p.y>p.stop){p.k="splat";p.vx=p.vy=p.g=0;p.vr=0;p.life=60}
+    if(p.k==="tomato"&&p.y>p.stop){p.k="splat";p.vx=p.vy=p.g=0;p.vr=0;p.life=60;const n=performance.now();if(n-lastSplat>70){lastSplat=n;noise(.12,{v:.35,f:rnd(250,500),q:.7});tone(rnd(90,140),.1,{v:.2,to:50})}}
     if(p.burst&&p.t===p.burst){p.life=0;for(let i=0;i<46;i++){const a=rnd(0,7),v=rnd(1.5,p.big?7:5);parts.push(P({x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.05,drag:.98,k:"dot",s:rnd(3,5),c:p.c2,life:rnd(50,80)}))}SFX.pop()}
     if(p.k==="bolt")drawBolt(p);else if(p.k==="crownzoom")drawCrownZoom(p);else shape(p);
   }
@@ -625,7 +642,7 @@ const EFFECTS={
     emit(fall(160,()=>({k:"drop",c:"#8fd3e8",vy:rnd(9,13),vx:-2,g:.2,r:0,vr:0,life:170})));
     [0,450,1100].forEach((d,i)=>setTimeout(()=>{emit([makeBolt()].concat(i===1?[makeBolt()]:[]));veil(.6,90);setTimeout(()=>veil(.3,70),160);thunder(.05)},d));
   },
-  tomato:()=>emit(fall(14,()=>({k:"tomato",c:"#e8362f",s:rnd(30,46),vy:rnd(4,8),g:.3,stop:rnd(Hd()*.3,Hd()*.85),life:400}))),
+  tomato:()=>boo(2,7)||emit(fall(14,()=>({k:"tomato",c:"#e8362f",s:rnd(30,46),vy:rnd(4,8),g:.3,stop:rnd(Hd()*.3,Hd()*.85),life:400}))),
   bigconfetti:()=>{emit(cannon(260,true));setTimeout(()=>emit(fall(160,()=>({c:COLORS[Math.floor(rnd(0,7))],s:rnd(10,18)}))),500)},
   bigfireworks:()=>emit(rockets(14,true)),
   crown:()=>{emit([P({k:"crownzoom",x:0,y:0,g:0,drag:1,vx:0,vy:0,vr:0,r:0,life:141,seed:rnd(0,1)})]);tone(220,.5,{type:"sawtooth",v:.08,to:880});setTimeout(()=>{EFFECTS.stars();[784,988,1175,1568].forEach((f,i)=>tone(f,.3,{type:"triangle",v:.18,at:i*.08}))},450)},
@@ -633,7 +650,7 @@ const EFFECTS={
   sadrain:()=>{veil(.3,2200);emit(fall(220,()=>({k:"drop",c:"#9fb3c8",vy:rnd(6,9),vx:-.5,g:.12,r:0,vr:0,life:260})));thunder(.3);setTimeout(()=>thunder(0),1500)},
   quake:()=>{shake(true);tone(60,1.1,{type:"sawtooth",v:.15,to:35});noise(1,{v:.3,f:90,q:.4})},
   curtain:()=>{veil(.85,1600);tone(220,1.2,{type:"sine",v:.15,to:110})},
-  tomatoes:()=>emit(fall(40,()=>({k:"tomato",c:"#e8362f",s:rnd(30,50),vy:rnd(3,8),g:.3,stop:rnd(Hd()*.2,Hd()*.9),life:420})))
+  tomatoes:()=>boo(3.2,12)||emit(fall(40,()=>({k:"tomato",c:"#e8362f",s:rnd(30,50),vy:rnd(3,8),g:.3,stop:rnd(Hd()*.2,Hd()*.9),life:420})))
 };
 const playFx=id=>{try{(EFFECTS[id]||(()=>{}))()}catch(e){}};
 
