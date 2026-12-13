@@ -76,7 +76,13 @@ details ol{padding-left:1.3em;margin:10px 0 4px;max-width:70ch}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
 .legend span{display:inline-flex;align-items:center;gap:6px;font-weight:700}
 .legend em{width:18px;height:18px;border-radius:5px;display:inline-block}
-@media (prefers-reduced-motion:reduce){#cover{transition:none}}
+.hr{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.snd{width:48px;height:48px;border-radius:50%;border:0;background:var(--bg2);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.snd:focus-visible{outline:3px solid var(--b2)}
+.snd .off{display:none}.snd[aria-pressed=true] .on{display:none}.snd[aria-pressed=true] .off{display:block}
+.pts{animation:pop .55s cubic-bezier(.3,1.6,.5,1) .6s both}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){#cover{transition:none}.pts{animation:none}}
 </style>
 </head>
 <body>
@@ -87,6 +93,7 @@ details ol{padding-left:1.3em;margin:10px 0 4px;max-width:70ch}
     <div class="team" id="t0"><span id="n0"></span><b id="s0">0</b></div>
     <div class="team" id="t1"><span id="n1"></span><b id="s1">0</b></div>
   </div>
+  <button class="snd" id="snd" aria-label="Couper le son" aria-pressed="false" title="Son"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M17 9l5 6M22 9l-5 6"/></svg></button>
 </header>
 
 <!-- Accueil -->
@@ -139,7 +146,7 @@ details ol{padding-left:1.3em;margin:10px 0 4px;max-width:70ch}
       </defs>
       <path d="M6 212 A194 194 0 0 1 394 212 Z" fill="#0b4650"/>
       <path d="M14 212 A186 186 0 0 1 386 212 Z" fill="url(#faceg)"/>
-      <g id="bands" clip-path="url(#top)"></g>
+      <g clip-path="url(#top)"><g id="bands"></g></g>
       <g id="ticks"></g>
       <g clip-path="url(#top)"><g id="cover">
         <path d="M12 212 A188 188 0 0 1 388 212 Z" fill="url(#stripes)"/>
@@ -196,7 +203,7 @@ const PAIRS=[
 ["Doux","Épicé"],["Discret","Voyant"],["Musique pour dormir","Musique pour danser"],["À éviter en rendez-vous","Parfait en rendez-vous"],["Inoffensif","Dangereux"],
 ["Tenue négligée","Tenue chic"],["Ça se lave","Ça se jette"],["Vacances ratées","Vacances de rêve"],["Pas du tout drôle","Hilarant"],["Grand public","Pour initiés"]
 ];
-const VERSION=3, W=3.5, GOAL=10, PREFIX="entre-deux-salon-";
+const VERSION=4, W=3.5, GOAL=10, PREFIX="entre-deux-salon-";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clean=(s,n)=>String(s??"").replace(/\s+/g," ").trim().slice(0,n);
@@ -209,7 +216,7 @@ let peer=null,conn=null,me=null,isHost=false,V=null,H=null;
 const conns=new Map();
 
 /* ---------- Hôte : état faisant autorité ---------- */
-function newState(code){return{code,names:["Les Hiboux","Les Renards"],players:[],scores:[0,0],turn:0,gi:[0,0],giver:null,phase:"lobby",pairs:[],builtin:true,deck:[],card:["",""],target:90,needle:90,clue:"",last:null}}
+function newState(code){return{code,names:["Les Hiboux","Les Renards"],players:[],scores:[0,0],turn:0,gi:[0,0],giver:null,phase:"lobby",pairs:[],builtin:true,round:0,deck:[],card:["",""],target:90,needle:90,clue:"",last:null}}
 function buildDeck(){let d=(H.builtin?PAIRS:[]).concat(H.pairs);if(!d.length)d=PAIRS;H.deck=shuffle(d.map(p=>[p[0],p[1]]))}
 function draw(){if(!H.deck.length)buildDeck();return H.deck.pop()}
 const members=t=>H.players.filter(p=>p.team===t);
@@ -217,7 +224,7 @@ function newRound(){
   if(!members(H.turn).length)H.turn=1-H.turn;
   const m=members(H.turn);if(!m.length){H.phase="lobby";return}
   H.giver=m[H.gi[H.turn]++%m.length].id;
-  H.card=draw();H.target=8+Math.random()*164;H.clue="";H.needle=90;H.last=null;H.gt=H.turn;H.phase="psychic";
+  H.card=draw();H.target=8+Math.random()*164;H.clue="";H.needle=90;H.last=null;H.gt=H.turn;H.round=(H.round||0)+1;H.phase="psychic";
 }
 // Si l'indiceur est seul dans son équipe, c'est l'équipe adverse qui place l'aiguille.
 function guessTeam(){return members(H.turn).some(x=>x.id!==H.giver)||!members(1-H.turn).length?H.turn:1-H.turn}
@@ -331,17 +338,85 @@ function lost(){
   homeErr("La connexion avec l'hôte du salon a été perdue. Si l'hôte a fermé sa page, il faut recréer un salon.");
 }
 
-/* ---------- Cadran ---------- */
-function drawBands(t){
-  if(t==null){$("bands").innerHTML="";return}
-  const sector=(a1,a2,fill)=>{a1=clamp(a1,0,180);a2=clamp(a2,0,180);if(a2<=a1)return"";const[p1,q1]=pt(a1,186),[p2,q2]=pt(a2,186);return`<path d="M200 212 L${p1} ${q1} A186 186 0 0 1 ${p2} ${q2} Z" fill="${fill}"/>`};
-  $("bands").innerHTML=[["#ffd25a",-5,-3],["#ff9142",-3,-1],["#ec3d55",-1,1],["#ff9142",1,3],["#ffd25a",3,5]].map(([c,a,b])=>sector(t+a*W,t+b*W,c)).join("")+
-    [[-4,2],[-2,3],[0,4],[2,3],[4,2]].map(([k,n])=>{const a=t+k*W;if(a<1||a>179)return"";const[x,y]=pt(a,160);return`<text x="${x}" y="${y+6}" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="17" fill="#1d1b1a">${n}</text>`}).join("");
+/* ---------- Sons (synthétisés, aucun fichier) ---------- */
+let seenRound=null,seenPhase=null;
+const AU={c:null,muted:store.get("ed-mute")==="1",nb:null};
+function ac(){
+  if(AU.muted)return null;
+  if(!AU.c){try{AU.c=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}
+  if(AU.c.state==="suspended")AU.c.resume();
+  return AU.c;
 }
+function tone(f,d,{type="sine",v=.2,at=0,to=null}={}){
+  const c=ac();if(!c)return;
+  const t=c.currentTime+at,o=c.createOscillator(),g=c.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(c.destination);o.start(t);o.stop(t+d+.05);
+}
+function noise(d,{v=.2,f=2000,q=1,at=0,to=null}={}){
+  const c=ac();if(!c)return;
+  if(!AU.nb){AU.nb=c.createBuffer(1,c.sampleRate,c.sampleRate);const a=AU.nb.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
+  const t=c.currentTime+at,s=c.createBufferSource(),b=c.createBiquadFilter(),g=c.createGain();
+  s.buffer=AU.nb;b.type="bandpass";b.frequency.setValueAtTime(f,t);if(to)b.frequency.exponentialRampToValueAtTime(to,t+d);b.Q.value=q;
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  s.connect(b).connect(g).connect(c.destination);s.start(t,Math.random()*.5);s.stop(t+d+.05);
+}
+const SFX={
+  click:()=>{noise(.03,{v:.5,f:2600,q:3});tone(1800,.025,{type:"square",v:.04})},
+  ding:()=>{tone(988,.5,{type:"triangle",v:.22});tone(1480,.4,{type:"sine",v:.08,at:.02})},
+  whoosh:()=>noise(.55,{v:.3,f:300,q:.7,to:2800}),
+  tick:()=>noise(.015,{v:.18,f:4500,q:5}),
+  pop:()=>{tone(420,.14,{type:"triangle",v:.25,to:880});tone(880,.12,{type:"sine",v:.1,at:.08})},
+  thunk:()=>{tone(170,.22,{v:.4,to:80});noise(.07,{v:.25,f:700})},
+  result:(pts,win)=>{
+    for(let i=0;i<10;i++)noise(.06,{v:.12+i*.015,f:500,q:1.5,at:i*.055});
+    const notes={4:[523,659,784,1047],3:[523,659,784],2:[523,659]}[pts];
+    if(notes)notes.forEach((f,i)=>tone(f,.35,{type:"triangle",v:.25,at:.6+i*.1}));
+    else{tone(392,.35,{type:"sawtooth",v:.08,to:370,at:.6});tone(311,.7,{type:"sawtooth",v:.08,to:247,at:.95})}
+    if(win)[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,i===5?.7:.18,{type:"square",v:.09,at:1.4+i*.15}));
+  }
+};
+const sndBtn=$("snd");
+const setMute=m=>{AU.muted=m;store.set("ed-mute",m?"1":"0");sndBtn.setAttribute("aria-pressed",m);sndBtn.setAttribute("aria-label",m?"Remettre le son":"Couper le son");if(m&&AU.c)AU.c.suspend();else ac()};
+sndBtn.onclick=()=>setMute(!AU.muted);
+setMute(AU.muted);
+document.addEventListener("pointerdown",()=>ac(),true);
+document.addEventListener("keydown",()=>ac(),true);
+
+/* ---------- Cadran ---------- */
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let spinning=0;
+// Les bandes sont dessinées une fois autour de 90° puis tournées jusqu'à la cible.
+{const sector=(a1,a2,fill)=>{const[p1,q1]=pt(a1,186),[p2,q2]=pt(a2,186);return`<path d="M200 212 L${p1} ${q1} A186 186 0 0 1 ${p2} ${q2} Z" fill="${fill}"/>`};
+ $("bands").innerHTML=[["#ffd25a",-5,-3],["#ff9142",-3,-1],["#ec3d55",-1,1],["#ff9142",1,3],["#ffd25a",3,5]].map(([c,a,b])=>sector(90+a*W,90+b*W,c)).join("")+
+  [[-4,2],[-2,3],[0,4],[2,3],[4,2]].map(([k,n])=>{const[x,y]=pt(90+k*W,160);return`<text x="${x}" y="${y+6}" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="17" fill="#1d1b1a">${n}</text>`}).join("")}
+const rotBands=r=>$("bands").setAttribute("transform",`rotate(${r} 200 212)`);
+function drawBands(t){
+  $("bands").style.display=t==null?"none":"";
+  if(t!=null&&!spinning)rotBands(t-90);
+}
+// La roue tourne au début de chaque manche : seul l'indiceur la voit, tout le monde entend les clics.
+function spin(t){
+  const id=++spinCount,F=(t??Math.random()*180)-90,S0=F-720-Math.random()*360,dur=reduce?0:3400,t0=performance.now();
+  let last=Math.floor(S0/18);spinning=id;
+  const frame=now=>{
+    if(spinning!==id)return;
+    const p=dur?Math.min(1,(now-t0)/dur):1,r=S0+(F-S0)*(1-(1-p)**3);
+    if(t!=null)rotBands(r);
+    const k=Math.floor(r/18);if(k!==last){last=k;SFX.click()}
+    if(p<1)requestAnimationFrame(frame);else{spinning=0;if(t!=null){rotBands(F);SFX.ding()}}
+  };
+  requestAnimationFrame(frame);
+}
+let spinCount=0;
 {let tk="";for(let a=0;a<=180;a+=10){const[x1,y1]=pt(a,186),[x2,y2]=pt(a,a%30?178:172);tk+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#7a6f5c" stroke-width="2"/>`}$("ticks").innerHTML=tk}
 let localNeedle=90;
+let lastTick=0;
 function setNeedle(a){
+  const old=localNeedle;
   localNeedle=clamp(Math.round(a*2)/2,0,180);
+  if(Math.floor(old/3)!==Math.floor(localNeedle/3)&&V&&V.phase==="guess"&&Date.now()-lastTick>35){lastTick=Date.now();SFX.tick()}
   const[x,y]=pt(localNeedle,170);
   $("nl").setAttribute("x2",x);$("nl").setAttribute("y2",y);
   $("nt").setAttribute("cx",x);$("nt").setAttribute("cy",y);
@@ -361,7 +436,7 @@ function render(){
   if(V.phase==="lobby")renderLobby();else renderGame();
 }
 function renderLobby(){
-  panelKey="";
+  panelKey="";seenPhase="lobby";
   $("code").textContent=V.code;
   $("hostnote").textContent=isHost?"Tu es l'hôte : garde cette page ouverte pendant toute la partie, sinon le salon se ferme.":"En attente du lancement de la partie.";
   const p=meP();
@@ -379,8 +454,16 @@ function renderLobby(){
 function renderGame(){
   const p=meP()||{team:-1},amGiver=V.giver===me,myTurn=p.team===V.turn,them=V.names[1-V.turn],us=V.names[V.turn],giverN=pname(V.giver),gt=V.phase==="psychic"?predGt():V.gt,guessers=V.names[gt],swap=gt!==V.turn;
   $("left").textContent=V.card[0];$("right").textContent=V.card[1];
+  if(V.round!==seenRound&&V.phase==="psychic"){seenRound=V.round;spin(V.target)}
   drawBands(V.target);
-  $("cover").classList.toggle("open",V.target!=null);
+  const open=V.target!=null;
+  if(open!==$("cover").classList.contains("open")){$("cover").classList.toggle("open",open);SFX.whoosh()}
+  if(V.phase!==seenPhase){
+    const prev=seenPhase;seenPhase=V.phase;
+    if(prev&&V.phase==="guess")SFX.pop();
+    if(prev&&V.phase==="bet")SFX.thunk();
+    if(prev&&(V.phase==="reveal"||V.phase==="end"))SFX.result((V.last||{}).pts||0,V.phase==="end");
+  }
   $("needle").style.visibility=V.phase==="psychic"?"hidden":"visible";
   $("dial").classList.toggle("drag",canMove());
   if(!dragging)setNeedle(V.needle);
