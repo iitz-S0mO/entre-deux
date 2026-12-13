@@ -217,12 +217,14 @@ function newRound(){
   if(!members(H.turn).length)H.turn=1-H.turn;
   const m=members(H.turn);if(!m.length){H.phase="lobby";return}
   H.giver=m[H.gi[H.turn]++%m.length].id;
-  H.card=draw();H.target=8+Math.random()*164;H.clue="";H.needle=90;H.last=null;H.phase="psychic";
+  H.card=draw();H.target=8+Math.random()*164;H.clue="";H.needle=90;H.last=null;H.gt=H.turn;H.phase="psychic";
 }
+// Si l'indiceur est seul dans son équipe, c'est l'équipe adverse qui place l'aiguille.
+function guessTeam(){return members(H.turn).some(x=>x.id!==H.giver)||!members(1-H.turn).length?H.turn:1-H.turn}
 function resolve(side){
   const d=Math.abs(H.needle-H.target),pts=d<=W?4:d<=3*W?3:d<=5*W?2:0;
   const ok=!!side&&pts!==4&&((side==="L")===(H.target<H.needle));
-  H.scores[H.turn]+=pts;if(ok)H.scores[1-H.turn]+=1;
+  H.scores[H.gt]+=pts;if(ok)H.scores[1-H.turn]+=1;
   H.last={pts,bet:side||null,ok};
   H.phase=H.scores.some(s=>s>=GOAL)?"end":"reveal";
 }
@@ -235,7 +237,7 @@ function handle(id,m){
   }
   if(!p)return;
   const free=H.phase==="lobby"||H.phase==="reveal"||H.phase==="end";
-  const canMove=H.phase==="guess"&&p.team===H.turn&&(id!==H.giver||members(H.turn).length===1);
+  const canMove=H.phase==="guess"&&p.team===H.gt&&(id!==H.giver||!members(H.gt).some(x=>x.id!==H.giver));
   switch(m.t){
     case"team":if(free)p.team=m.team?1:0;break;
     case"teamName":{const v=clean(m.v,20);if(v)H.names[m.i?1:0]=v;break}
@@ -245,9 +247,9 @@ function handle(id,m){
     case"start":if(H.phase==="lobby"&&H.players.length>=2){H.scores=[0,0];H.turn=Math.random()<.5?0:1;buildDeck();newRound()}break;
     case"reroll":if(H.phase==="psychic"&&id===H.giver)H.card=draw();break;
     case"setCard":{const l=clean(m.l,40),r=clean(m.r,40);if(H.phase==="psychic"&&id===H.giver&&l&&r)H.card=[l,r];break}
-    case"hide":if(H.phase==="psychic"&&id===H.giver){H.clue=clean(m.clue,80);H.needle=90;H.phase="guess"}break;
+    case"hide":if(H.phase==="psychic"&&id===H.giver){H.clue=clean(m.clue,80);H.needle=90;H.gt=guessTeam();H.phase="guess"}break;
     case"needle":if(canMove){H.needle=clamp(+m.v||0,0,180);return syncNeedle(id)}return;
-    case"lock":if(canMove){if(members(1-H.turn).length)H.phase="bet";else resolve(null)}break;
+    case"lock":if(canMove){if(H.gt===H.turn&&members(1-H.turn).length)H.phase="bet";else resolve(null)}break;
     case"bet":if(H.phase==="bet"&&p.team!==H.turn)resolve(m.side==="L"||m.side==="R"?m.side:null);break;
     case"next":if(H.phase==="reveal"){H.turn=1-H.turn;newRound()}break;
     case"lobby":if(H.phase==="reveal"||H.phase==="end"){H.phase="lobby";H.scores=[0,0]}break;
@@ -346,7 +348,8 @@ function setNeedle(a){
 /* ---------- Affichage ---------- */
 const meP=()=>V&&V.players.find(p=>p.id===me);
 const pname=id=>(V.players.find(p=>p.id===id)||{}).name||"?";
-function canMove(){const p=meP();if(!p||V.phase!=="guess"||p.team!==V.turn)return false;return me!==V.giver||V.players.filter(x=>x.team===V.turn).length===1}
+const predGt=()=>V.players.some(x=>x.team===V.turn&&x.id!==V.giver)||!V.players.some(x=>x.team!==V.turn)?V.turn:1-V.turn;
+function canMove(){const p=meP();if(!p||V.phase!=="guess"||p.team!==V.gt)return false;return me!==V.giver||!V.players.some(x=>x.team===V.gt&&x.id!==V.giver)}
 let panelKey="";
 function render(){
   $("home").hidden=!!V;$("lobby").hidden=!V||V.phase!=="lobby";$("game").hidden=!V||V.phase==="lobby";$("scores").hidden=!V;
@@ -371,7 +374,7 @@ function renderLobby(){
   $("starthint").textContent=ok?(V.players.length<4?"Conseil : à partir de 4 joueurs, c'est plus drôle.":""):"Il faut au moins 2 joueurs dans le salon.";
 }
 function renderGame(){
-  const p=meP()||{team:-1},amGiver=V.giver===me,myTurn=p.team===V.turn,them=V.names[1-V.turn],us=V.names[V.turn],giverN=pname(V.giver);
+  const p=meP()||{team:-1},amGiver=V.giver===me,myTurn=p.team===V.turn,them=V.names[1-V.turn],us=V.names[V.turn],giverN=pname(V.giver),gt=V.phase==="psychic"?predGt():V.gt,guessers=V.names[gt],swap=gt!==V.turn;
   $("left").textContent=V.card[0];$("right").textContent=V.card[1];
   drawBands(V.target);
   $("cover").classList.toggle("open",V.target!=null);
@@ -380,7 +383,7 @@ function renderGame(){
   if(!dragging)setNeedle(V.needle);
   $("who").innerHTML=[0,1].map(t=>`<div><b>${esc(V.names[t])} :</b> ${V.players.filter(x=>x.team===t).map(x=>esc(x.name)+(x.id===V.giver?" (indiceur)":"")+(x.id===me?" (toi)":"")).join(", ")||"personne"}</div>`).join("");
   const clue=V.clue?`<div class="clue">« ${esc(V.clue)} »</div>`:`<div class="hint">Indice donné à voix haute.</div>`;
-  const key=JSON.stringify([V.phase,amGiver,myTurn,canMove(),V.card,V.clue,V.last,V.scores,V.giver,V.names]);
+  const key=JSON.stringify([V.phase,amGiver,myTurn,canMove(),V.card,V.clue,V.last,V.scores,V.giver,V.names,V.gt]);
   if(key===panelKey)return;panelKey=key;
   let h="";
   if(V.phase==="psychic"){
@@ -388,18 +391,18 @@ function renderGame(){
       <div class="row"><button class="btn alt sm" data-a="reroll">Autre carte</button><button class="btn alt sm" data-a="edit">Écrire ma propre carte</button></div>
       <form class="row" id="cardform" hidden><input class="f l" id="cl" maxlength="40" placeholder="À gauche" value="${esc(V.card[0])}"><input class="f r" id="cr" maxlength="40" placeholder="À droite" value="${esc(V.card[1])}"><button class="btn sm">Utiliser cette carte</button></form>
       <form class="row" id="clueform"><input class="f" id="clue" maxlength="80" placeholder="Ton indice" autocomplete="off"><button class="btn">Envoyer l'indice</button></form>`
-    :`<h2>${esc(giverN)} cherche un indice…</h2><p>${myTurn?"Tu devineras avec ton équipe dans un instant.":"C'est au tour de "+esc(us)+". Tu pourras parier ensuite."}</p>`;
+    :`<h2>${esc(giverN)} cherche un indice…</h2><p>${p.team===gt?(swap?"Son équipe n'a pas d'autre joueur : c'est toi qui placeras l'aiguille.":"Tu devineras avec ton équipe dans un instant."):"C'est au tour de "+esc(us)+". Tu pourras parier ensuite."}</p>`;
   }else if(V.phase==="guess"){
     h=canMove()?`<h2>Placez l'aiguille</h2>${clue}<p>Faites glisser l'aiguille sur le cadran (ou flèches du clavier). Toute ton équipe la voit bouger. Mettez-vous d'accord, puis validez.</p><div class="row"><button class="btn" data-a="lock">Valider la position</button></div>`
-    :amGiver?`<h2>Ton équipe cherche…</h2>${clue}<p>Pas un mot ! Regarde-les placer l'aiguille.</p>`
-    :`<h2>${esc(us)} place l'aiguille</h2>${clue}<p>Prépare ton pari : à gauche ou à droite ?</p>`;
+    :amGiver?`<h2>${swap?esc(guessers)+" cherche…":"Ton équipe cherche…"}</h2>${clue}<p>Pas un mot ! Regarde-les placer l'aiguille.</p>`
+    :`<h2>${esc(guessers)} place l'aiguille</h2>${clue}<p>${swap?"Regarde-les chercher.":"Prépare ton pari : à gauche ou à droite ?"}</p>`;
   }else if(V.phase==="bet"){
     h=!myTurn&&p.team>=0?`<h2>À vous de parier</h2>${clue}<p>La cible est-elle à gauche ou à droite de l'aiguille ? Un bon pari rapporte 1 point à ${esc(them)}.</p><div class="row"><button class="btn alt" data-bet="L">← Plus à gauche</button><button class="btn alt" data-bet="R">Plus à droite →</button><button class="btn alt" data-bet="">Pas de pari</button></div>`
     :`<h2>${esc(them)} parie…</h2>${clue}<p>Ils choisissent si la cible est à gauche ou à droite de votre aiguille.</p>`;
   }else{
     const L=V.last||{pts:0},msg=L.pts===4?"En plein dans le mille !":L.pts===3?"Très proche !":L.pts===2?"Pas loin !":"Raté…";
     const bet=L.bet==null?"":L.ok?`${esc(them)} a bien parié : +1 point.`:`Le pari de ${esc(them)} est perdu.`;
-    h=`<div class="row" style="gap:18px"><div class="pts">+${L.pts}</div><div><h2>${msg}</h2><p>Indice de ${esc(giverN)} : « ${esc(V.clue||"à voix haute")} ». ${esc(us)} marque ${L.pts} point${L.pts>1?"s":""}. ${bet}</p></div></div>`;
+    h=`<div class="row" style="gap:18px"><div class="pts">+${L.pts}</div><div><h2>${msg}</h2><p>Indice de ${esc(giverN)} : « ${esc(V.clue||"à voix haute")} ». ${esc(guessers)} marque ${L.pts} point${L.pts>1?"s":""}. ${bet}</p></div></div>`;
     if(V.phase==="end"){const w=V.scores[0]>=V.scores[1]?0:1;h+=`<h2>${esc(V.names[w])} gagne la partie !</h2><div class="row"><button class="btn red" data-a="lobby">Retour au salon</button></div>`}
     else h+=`<div class="row"><button class="btn" data-a="next">Manche suivante</button><button class="btn alt sm" data-a="lobby">Arrêter et revenir au salon</button></div>`;
   }
