@@ -196,7 +196,7 @@ const PAIRS=[
 ["Doux","Épicé"],["Discret","Voyant"],["Musique pour dormir","Musique pour danser"],["À éviter en rendez-vous","Parfait en rendez-vous"],["Inoffensif","Dangereux"],
 ["Tenue négligée","Tenue chic"],["Ça se lave","Ça se jette"],["Vacances ratées","Vacances de rêve"],["Pas du tout drôle","Hilarant"],["Grand public","Pour initiés"]
 ];
-const W=3.5, GOAL=10, PREFIX="entre-deux-salon-";
+const VERSION=3, W=3.5, GOAL=10, PREFIX="entre-deux-salon-";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clean=(s,n)=>String(s??"").replace(/\s+/g," ").trim().slice(0,n);
@@ -232,6 +232,7 @@ function handle(id,m){
   if(!m||typeof m!=="object")return;
   let p=H.players.find(x=>x.id===id);
   if(m.t==="join"){
+    if(m.v!==VERSION){const c=conns.get(id),f=()=>c.send({t:"version"});if(c){if(c.open)f();else c.on("open",f)}return}
     if(!p){const n=[0,1].map(t=>members(t).length);H.players.push({id,name:clean(m.name,20)||"Joueur",team:n[0]<=n[1]?0:1})}
     return sync();
   }
@@ -265,7 +266,7 @@ function removePlayer(id){
   sync();
 }
 function viewFor(id){
-  const s={...H};delete s.deck;
+  const s={...H,v:VERSION};delete s.deck;
   if(!(id===H.giver||H.phase==="reveal"||H.phase==="end"))s.target=null;
   return s;
 }
@@ -310,8 +311,9 @@ function joinRoom(code,name){
   const timer=setTimeout(()=>{if(!V)homeErr("Pas de réponse du salon "+code+". Vérifie le code ou demande à l'hôte s'il est toujours là.")},12000);
   peer.on("open",id=>{
     me=id;conn=peer.connect(PREFIX+code,{reliable:true});
-    conn.on("open",()=>conn.send({t:"join",name}));
+    conn.on("open",()=>conn.send({t:"join",name,v:VERSION}));
     conn.on("data",m=>{
+      if(m.t==="version"||(m.t==="state"&&m.s.v!==VERSION)){clearTimeout(timer);V=null;render();homeErr(OLD);try{conn.close()}catch(e){}return}
       if(m.t==="state"){clearTimeout(timer);V=m.s;location.hash=code;render()}
       else if(m.t==="needle"&&V){V.needle=m.v;if(!dragging)setNeedle(m.v)}
     });
@@ -322,6 +324,7 @@ function joinRoom(code,name){
     else if(!V)homeErr("Connexion impossible ("+e.type+").");
   });
 }
+const OLD="Ta page et celle de l'hôte n'ont pas la même version du jeu. Rechargez la page tous les deux (Ctrl+Maj+R sur ordi, ou fermez et rouvrez l'onglet sur téléphone), puis recréez le salon.";
 function lost(){
   if(!V)return;
   V=null;render();
