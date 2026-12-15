@@ -88,8 +88,21 @@ input.f.l{border-color:var(--blue)}input.f.r{border-color:var(--org)}
 .side b.sc{font:800 40px/1 "Baloo 2",sans-serif;color:var(--b2)}
 .side .avs{flex-direction:column;align-items:center}
 .main{grid-area:m}
+.stage.ffa{grid-template-columns:170px minmax(0,1fr);grid-template-areas:"b m"}
+.stage.ffa .side.o{display:none}
+.stage.ffa .side{background:var(--bg2);box-shadow:inset 0 0 0 3px var(--dim)}
+.av .pc{position:absolute;top:2px;left:4px;width:18px;height:18px;border-radius:50%;border:3px solid #fff}
+.av b.ps{color:var(--b2);font:800 18px/1 "Baloo 2",sans-serif}
+.modes{display:flex;gap:8px;flex-wrap:wrap}
+.modes button{min-height:48px;padding:8px 18px;border-radius:14px;border:2px solid var(--dim);background:transparent;color:var(--ink);font-weight:800;cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--b2);border-color:var(--b2);color:var(--dark)}
+.res{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.res li{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:12px;padding:8px 12px;font-weight:800}
+.res li i{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #fff}
+.res li span{flex:1}.res li b{color:var(--b2);font:800 20px/1 "Baloo 2",sans-serif}
 @media (max-width:820px){
   .stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"b o" "m m";gap:10px}
+  .stage.ffa{grid-template-columns:minmax(0,1fr);grid-template-areas:"b" "m"}
   .side{min-height:0;padding:10px;justify-items:start;grid-template-columns:minmax(0,1fr) auto;align-items:center}
   .side h3{text-align:left}.side b.sc{font-size:30px;justify-self:end}
   .side .avs{flex-direction:row;grid-column:1/-1}
@@ -166,7 +179,11 @@ details ol{padding-left:1.3em;margin:10px 0 4px;max-width:70ch}
     </div>
     <p class="hint" id="hostnote"></p>
   </div>
-  <div class="grid2">
+  <div class="card" style="margin-top:16px"><h2>Mode de jeu</h2>
+    <div class="modes"><button id="modeT" data-mode="teams">Deux équipes</button><button id="modeF" data-mode="ffa">Chacun pour soi (2 à 6)</button></div>
+    <p class="hint" id="modehint"></p></div>
+  <div class="tcol" id="ffacol" hidden style="margin-top:16px"><h3 id="ffatitle"></h3><ul class="avs" id="tlf"></ul></div>
+  <div class="grid2" id="teamcols">
     <div class="tcol t0"><input class="f" id="tn0" maxlength="20" aria-label="Nom de l'équipe bleue"><ul class="avs" id="tl0"></ul><button class="btn alt sm" data-team="0">Aller dans l'équipe bleue</button></div>
     <div class="tcol t1"><input class="f" id="tn1" maxlength="20" aria-label="Nom de l'équipe orange"><ul class="avs" id="tl1"></ul><button class="btn alt sm" data-team="1">Aller dans l'équipe orange</button></div>
   </div>
@@ -204,6 +221,7 @@ details ol{padding-left:1.3em;margin:10px 0 4px;max-width:70ch}
         <circle cx="200" cy="120" r="34" fill="#0a3f47"/>
         <text x="200" y="133" text-anchor="middle" font-family="Baloo 2, sans-serif" font-weight="800" font-size="40" fill="#ffd25a">?</text>
       </g></g>
+      <g id="others"></g>
       <g id="needle">
         <line id="nl" x1="200" y1="212" x2="200" y2="40" stroke="#1d1b1a" stroke-width="6" stroke-linecap="round"/>
         <circle id="nt" cx="200" cy="40" r="7" fill="#ec3d55" stroke="#1d1b1a" stroke-width="3"/>
@@ -227,6 +245,7 @@ details ol{padding-left:1.3em;margin:10px 0 4px;max-width:70ch}
     <li>Seul l'indiceur voit où s'arrête la roue. Il peut changer de carte ou écrire la sienne, puis donne un indice.</li>
     <li>Son équipe place l'aiguille. L'équipe adverse parie ensuite : la cible est-elle à gauche ou à droite ? Si l'indiceur est seul dans son équipe, c'est l'autre équipe qui place l'aiguille.</li>
     <li>On révèle. La première équipe à 10 points gagne.</li>
+    <li>Chacun pour soi (2 à 6 joueurs) : chaque joueur place sa propre aiguille en secret, de sa couleur. À la révélation, on voit toutes les aiguilles. Chacun marque selon sa précision, l'indiceur gagne la moyenne des points des autres. Premier à 12 points.</li>
     <li>Pièces : 5 par point marqué par ton équipe, 5 pour un bon pari, 40 pour une victoire et 15 pour une défaite. Elles sont gardées sur ton appareil.</li>
   </ol>
   <div class="legend">
@@ -268,7 +287,8 @@ const PAIRS=[
 ["Doux","Épicé"],["Discret","Voyant"],["Musique pour dormir","Musique pour danser"],["À éviter en rendez-vous","Parfait en rendez-vous"],["Inoffensif","Dangereux"],
 ["Tenue négligée","Tenue chic"],["Ça se lave","Ça se jette"],["Vacances ratées","Vacances de rêve"],["Pas du tout drôle","Hilarant"],["Grand public","Pour initiés"]
 ];
-const VERSION=7, W=3.5, GOAL=10, PREFIX="entre-deux-salon-";
+const PCOL=["#ec3d55","#3d8bfd","#ffd25a","#3fbf6f","#ff8a2a","#a066e8"],PCOLN=["rouge","bleu","jaune","vert","orange","violet"],FFA_MAX=6,FFA_GOAL=12;
+const VERSION=8, W=3.5, GOAL=10, PREFIX="entre-deux-salon-";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clean=(s,n)=>String(s??"").replace(/\s+/g," ").trim().slice(0,n);
@@ -353,11 +373,18 @@ let profStamp=0,peer=null,conn=null,me=null,isHost=false,V=null,H=null,PROF={};
 const conns=new Map();
 
 /* ---------- Hôte : état faisant autorité ---------- */
-function newState(code){return{code,names:["Les Bleus","Les Oranges"],players:[],scores:[0,0],turn:0,gi:[0,0],giver:null,phase:"lobby",pairs:[],builtin:true,round:0,deck:[],card:["",""],target:90,needle:90,clue:"",last:null,prof:{}}}
+function newState(code){return{code,names:["Les Bleus","Les Oranges"],players:[],scores:[0,0],turn:0,gi:[0,0],giver:null,phase:"lobby",pairs:[],builtin:true,round:0,deck:[],card:["",""],target:90,needle:90,clue:"",last:null,prof:{},mode:"teams",ps:{},guesses:{}}}
 function buildDeck(){let d=(H.builtin?PAIRS:[]).concat(H.pairs);if(!d.length)d=PAIRS;H.deck=shuffle(d.map(p=>[p[0],p[1]]))}
 function draw(){if(!H.deck.length)buildDeck();return H.deck.pop()}
 const members=t=>H.players.filter(p=>p.team===t);
+const freeColor=()=>{for(let i=0;i<PCOL.length;i++)if(!H.players.some(p=>p.c===i))return i;return H.players.length%PCOL.length};
 function newRound(){
+  H.guesses={};
+  if(H.mode==="ffa"){
+    if(H.players.length<2){H.phase="lobby";return}
+    H.giver=H.players[H.gi[0]++%H.players.length].id;
+    H.card=draw();H.target=8+Math.random()*164;H.clue="";H.needle=90;H.last=null;H.round=(H.round||0)+1;H.phase="psychic";return;
+  }
   if(!members(H.turn).length)H.turn=1-H.turn;
   const m=members(H.turn);if(!m.length){H.phase="lobby";return}
   H.giver=m[H.gi[H.turn]++%m.length].id;
@@ -372,6 +399,16 @@ function resolve(side){
   H.last={pts,bet:side||null,ok};
   H.phase=H.scores.some(s=>s>=GOAL)?"end":"reveal";
 }
+// Chacun pour soi : tout le monde a validé → on compte les points de chacun.
+const guessers=()=>H.players.filter(p=>p.id!==H.giver);
+function maybeResolveFFA(){if(H.mode==="ffa"&&H.phase==="guess"&&guessers().every(p=>H.guesses[p.id]!=null))resolveFFA()}
+function resolveFFA(){
+  const res=guessers().map(p=>{const g=H.guesses[p.id],d=Math.abs(g-H.target),pts=d<=W?4:d<=3*W?3:d<=5*W?2:0;H.ps[p.id]=(H.ps[p.id]||0)+pts;return{id:p.id,pts}});
+  const gpts=res.length?Math.round(res.reduce((a,r)=>a+r.pts,0)/res.length):0;
+  H.ps[H.giver]=(H.ps[H.giver]||0)+gpts;
+  H.last={ffa:true,res,gpts,best:Math.max(0,...res.map(r=>r.pts))};
+  H.phase=Object.values(H.ps).some(v=>v>=FFA_GOAL)?"end":"reveal";
+}
 function cleanProf(p){
   p=p||{};const ok=(v,list,d)=>list.includes(v)?v:d;
   return{av:ok(p.av,CHARS.map(c=>c.id),"chat"),photo:isPhoto(p.photo)?p.photo:"",hat:ok(p.hat,HATS.map(h=>h.id),"none"),
@@ -382,7 +419,10 @@ function handle(id,m){
   let p=H.players.find(x=>x.id===id);
   if(m.t==="join"){
     if(m.v!==VERSION){const c=conns.get(id),f=()=>c.send({t:"version"});if(c){if(c.open)f();else c.on("open",f)}return}
-    if(!p){const n=[0,1].map(t=>members(t).length);H.players.push({id,name:clean(m.name,20)||"Joueur",team:n[0]<=n[1]?0:1})}
+    if(!p){
+      if(H.mode==="ffa"&&H.players.length>=FFA_MAX){const c=conns.get(id),f=()=>c.send({t:"full"});if(c){if(c.open)f();else c.on("open",f)}return}
+      const n=[0,1].map(t=>members(t).length);H.players.push({id,name:clean(m.name,20)||"Joueur",team:n[0]<=n[1]?0:1,c:freeColor()});
+    }
     H.prof[id]=cleanProf(m.prof);syncProf();
     return sync();
   }
@@ -396,7 +436,9 @@ function handle(id,m){
     case"addPair":{const l=clean(m.l,40),r=clean(m.r,40);if(l&&r&&H.pairs.length<300){H.pairs.push([l,r]);H.deck=[]}break}
     case"delPair":H.pairs.splice(m.i|0,1);H.deck=[];break;
     case"builtin":H.builtin=!!m.v;H.deck=[];break;
-    case"start":if(H.phase==="lobby"&&H.players.length>=2){H.scores=[0,0];H.turn=Math.random()<.5?0:1;buildDeck();newRound()}break;
+    case"mode":if(H.phase==="lobby"&&(m.v==="teams"||(m.v==="ffa"&&H.players.length<=FFA_MAX)))H.mode=m.v;break;
+    case"lockMine":if(H.mode==="ffa"&&H.phase==="guess"&&id!==H.giver&&H.guesses[id]==null){H.guesses[id]=clamp(+m.v||0,0,180);maybeResolveFFA()}break;
+    case"start":if(H.phase==="lobby"&&H.players.length>=2&&!(H.mode==="ffa"&&H.players.length>FFA_MAX)){H.ps={};H.players.forEach(x=>H.ps[x.id]=0);H.scores=[0,0];H.turn=Math.random()<.5?0:1;buildDeck();newRound()}break;
     case"reroll":if(H.phase==="psychic"&&id===H.giver)H.card=draw();break;
     case"setCard":{const l=clean(m.l,40),r=clean(m.r,40);if(H.phase==="psychic"&&id===H.giver&&l&&r)H.card=[l,r];break}
     case"hide":if(H.phase==="psychic"&&id===H.giver){H.clue=clean(m.clue,80);H.needle=90;H.gt=guessTeam();H.phase="guess"}break;
@@ -404,7 +446,7 @@ function handle(id,m){
     case"lock":if(canMove){if(H.gt===H.turn&&members(1-H.turn).length)H.phase="bet";else resolve(null)}break;
     case"bet":if(H.phase==="bet"&&p.team!==H.turn)resolve(m.side==="L"||m.side==="R"?m.side:null);break;
     case"next":if(H.phase==="reveal"){H.turn=1-H.turn;newRound()}break;
-    case"lobby":if(H.phase==="reveal"||H.phase==="end"){H.phase="lobby";H.scores=[0,0]}break;
+    case"lobby":if(H.phase==="reveal"||H.phase==="end"){H.phase="lobby";H.scores=[0,0];H.ps={}}break;
     default:return;
   }
   sync();
@@ -414,12 +456,16 @@ function removePlayer(id){
   const was=H.players.length;H.players=H.players.filter(p=>p.id!==id);
   if(H.players.length===was)return;
   delete H.prof[id];
+  delete H.guesses[id];
   if(H.giver===id&&["psychic","guess","bet"].includes(H.phase))newRound();
+  else maybeResolveFFA();
   sync();
 }
 function viewFor(id){
   const s={...H,v:VERSION};delete s.deck;delete s.prof;
   if(!(id===H.giver||H.phase==="reveal"||H.phase==="end"))s.target=null;
+  s.locked=Object.keys(H.guesses);
+  if(!(H.phase==="reveal"||H.phase==="end"))s.guesses=H.guesses[id]!=null?{[id]:H.guesses[id]}:{};
   return s;
 }
 function sync(){
@@ -450,7 +496,7 @@ function genCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ";let s="";for(let i=0;i<4;i
 function createRoom(name,tries=0){
   const code=genCode();isHost=true;
   peer=new Peer(PREFIX+code);
-  peer.on("open",id=>{me=id;H=newState(code);H.players.push({id,name,team:0});H.prof[id]=cleanProf(myProf());PROF=H.prof;location.hash=code;sync()});
+  peer.on("open",id=>{me=id;H=newState(code);H.players.push({id,name,team:0,c:0});H.prof[id]=cleanProf(myProf());PROF=H.prof;location.hash=code;sync()});
   peer.on("connection",c=>{
     conns.set(c.peer,c);
     c.on("data",m=>handle(c.peer,m));
@@ -472,6 +518,7 @@ function joinRoom(code,name){
     me=id;conn=peer.connect(PREFIX+code,{reliable:true});
     conn.on("open",()=>conn.send({t:"join",name,v:VERSION,prof:myProf()}));
     conn.on("data",m=>{
+      if(m.t==="full"){clearTimeout(timer);V=null;render();homeErr("Ce salon est complet : 6 joueurs maximum en mode chacun pour soi.");try{conn.close()}catch(e){}return}
       if(m.t==="version"||(m.t==="state"&&m.s.v!==VERSION)){clearTimeout(timer);V=null;render();homeErr(OLD);try{conn.close()}catch(e){}return}
       if(m.t==="state"){clearTimeout(timer);V=m.s;location.hash=code;render()}
       else if(m.t==="prof"){PROF=m.p&&typeof m.p==="object"?m.p:{};profStamp++;if(V)render()}
@@ -690,8 +737,26 @@ function setNeedle(a){
 const meP=()=>V&&V.players.find(p=>p.id===me);
 const pname=id=>(V.players.find(p=>p.id===id)||{}).name||"?";
 const predGt=()=>V.players.some(x=>x.team===V.turn&&x.id!==V.giver)||!V.players.some(x=>x.team!==V.turn)?V.turn:1-V.turn;
-function canMove(){const p=meP();if(!p||V.phase!=="guess"||p.team!==V.gt)return false;return me!==V.giver||!V.players.some(x=>x.team===V.gt&&x.id!==V.giver)}
-const avLi=(x,badge)=>`<li class="av${x.id===me?" me":""}">${avatarSVG(x.id===me?myProf():PROF[x.id])}<span>${esc(x.name)}</span>${badge&&x.id===V.giver?"<em>indice</em>":""}</li>`;
+function canMove(){if(V.mode==="ffa"){const q=meP();return !!q&&V.phase==="guess"&&me!==V.giver&&!(V.locked||[]).includes(me)}const p=meP();if(!p||V.phase!=="guess"||p.team!==V.gt)return false;return me!==V.giver||!V.players.some(x=>x.team===V.gt&&x.id!==V.giver)}
+const pcol=x=>PCOL[(x&&x.c)|0]||"#fff";
+const avLi=(x,badge)=>`<li class="av${x.id===me?" me":""}">${V.mode==="ffa"?`<i class="pc" style="background:${pcol(x)}"></i>`:""}${avatarSVG(x.id===me?myProf():PROF[x.id])}<span>${esc(x.name)}</span>${V.mode==="ffa"&&V.phase!=="lobby"?`<b class="ps">${((V.ps||{})[x.id]|0)} pt${((V.ps||{})[x.id]|0)>1?"s":""}</b>`:""}${badge&&x.id===V.giver?"<em>indice</em>":""}</li>`;
+function drawOthers(list){$("others").innerHTML=list.map(([a,col])=>{const[x,y]=pt(clamp(Number(a)||0,0,180),170);return`<line x1="200" y1="212" x2="${x}" y2="${y}" stroke="#1d1b1a" stroke-width="9" stroke-linecap="round"/><line x1="200" y1="212" x2="${x}" y2="${y}" stroke="${col}" stroke-width="5" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="8" fill="${col}" stroke="#1d1b1a" stroke-width="3"/>`}).join("")}
+function panelFFA(p,amGiver,clue,giverN){
+  const n=V.players.length-1,done=(V.locked||[]).length;
+  if(V.phase==="psychic")return amGiver?null:`<h2>${esc(giverN)} cherche un indice…</h2><p>Prépare-toi : tu vas placer ta propre aiguille, en secret.</p>`;
+  if(V.phase==="guess"){
+    if(amGiver)return`<h2>Les joueurs placent leurs aiguilles</h2>${clue}<p>${done} sur ${n} ont validé. Pas un mot !</p>`;
+    if(canMove())return`<h2>Place ton aiguille</h2>${clue}<p>Les autres ne voient pas ton aiguille. Fais-la glisser (ou flèches du clavier), puis valide.</p><div class="row"><button class="btn" data-a="lockMine">Valider ma position</button><span class="hint">${done} sur ${n} ont validé</span></div>`;
+    return`<h2>Aiguille validée !</h2>${clue}<p>En attente des autres : ${done} sur ${n}.</p>`;
+  }
+  const L=V.last||{res:[],gpts:0},byId=id=>V.players.find(x=>x.id===id);
+  const rows=L.res.slice().sort((a,b)=>b.pts-a.pts).map(r=>{const x=byId(r.id);return x?`<li><i style="background:${pcol(x)}"></i><span>${esc(x.name)}${r.id===me?" (toi)":""}</span><b>+${r.pts}</b></li>`:""}).join("");
+  const best=L.best||0,msg=best===4?"En plein dans le mille !":best===3?"Très proche !":best===2?"Pas loin !":"Personne n'a trouvé…";
+  let h=`<h2>${msg}</h2><p>Indice de ${esc(giverN)} : « ${esc(V.clue||"à voix haute")} ». L'indiceur gagne la moyenne des points : +${L.gpts}.</p><ul class="res">${rows}</ul>`;
+  if(V.phase==="end"){const max=Math.max(...V.players.map(x=>(V.ps||{})[x.id]|0)),w=V.players.filter(x=>((V.ps||{})[x.id]|0)===max).map(x=>esc(x.name)).join(" et ");h+=`<h2>${w} gagne${w.includes(" et ")?"nt":""} la partie !</h2><div class="row"><button class="btn red" data-a="lobby">Retour au salon</button></div>`}
+  else h+=`<div class="row"><button class="btn" data-a="next">Manche suivante</button><button class="btn alt sm" data-a="lobby">Arrêter et revenir au salon</button></div>`;
+  return h;
+}
 let panelKey="",avKey="";
 function render(){
   $("home").hidden=!!V;$("lobby").hidden=!V||V.phase!=="lobby";$("game").hidden=!V||V.phase==="lobby";
@@ -703,7 +768,11 @@ function renderLobby(){
   panelKey="";avKey="";seenPhase="lobby";
   $("code").textContent=V.code;
   $("hostnote").textContent=isHost?"Tu es l'hôte : garde cette page ouverte pendant toute la partie, sinon le salon se ferme.":"En attente du lancement de la partie.";
-  const p=meP();
+  const p=meP(),ffa=V.mode==="ffa";
+  $("modeT").setAttribute("aria-pressed",!ffa);$("modeF").setAttribute("aria-pressed",ffa);$("modeF").disabled=V.players.length>FFA_MAX;
+  $("modehint").textContent=ffa?"Chacun place sa propre aiguille en secret, de sa couleur. Premier à 12 points.":"Deux équipes qui devinent ensemble. Première équipe à 10 points.";
+  $("teamcols").hidden=ffa;$("ffacol").hidden=!ffa;
+  if(ffa){$("ffatitle").textContent=`Joueurs (${V.players.length}/${FFA_MAX})`;$("tlf").innerHTML=V.players.map(x=>avLi(x,false)).join("")}
   [0,1].forEach(t=>{
     const inp=$("tn"+t);if(document.activeElement!==inp)inp.value=V.names[t];
     $("tl"+t).innerHTML=V.players.filter(x=>x.team===t).map(x=>avLi(x,false)).join("")||`<li class="hint">Personne pour l'instant</li>`;
@@ -711,7 +780,7 @@ function renderLobby(){
   });
   $("plist").innerHTML=V.pairs.map((q,i)=>`<li><span><b class="chip l">${esc(q[0])}</b><b class="chip r">${esc(q[1])}</b></span><button class="x" data-del="${i}" aria-label="Supprimer cette carte">×</button></li>`).join("")||`<li class="hint" style="background:none">Aucune carte perso pour l'instant.</li>`;
   $("builtin").checked=V.builtin;
-  const ok=V.players.length>=2;
+  const ok=V.players.length>=2&&!(ffa&&V.players.length>FFA_MAX);
   $("start").disabled=!ok;
   $("starthint").textContent=ok?(V.players.length<4?"Conseil : à partir de 4 joueurs, c'est plus drôle.":""):"Il faut au moins 2 joueurs dans le salon.";
 }
@@ -724,9 +793,19 @@ function renderGame(){
   if(open!==$("cover").classList.contains("open")){$("cover").classList.toggle("open",open);SFX.whoosh()}
   if(V.phase!==seenPhase){
     const prev=seenPhase;seenPhase=V.phase;
-    if(prev&&V.phase==="guess")SFX.pop();
+    if(prev&&V.phase==="guess"){SFX.pop();if(V.mode==="ffa")setNeedle(90)}
     if(prev&&V.phase==="bet")SFX.thunk();
-    if(prev&&(V.phase==="reveal"||V.phase==="end")){
+    if(prev&&(V.phase==="reveal"||V.phase==="end")&&V.mode==="ffa"){
+      const L=V.last||{res:[],gpts:0},gp=PROF[V.giver]||{},mine=me===V.giver?L.gpts:((L.res.find(r=>r.id===me)||{}).pts|0);
+      SFX.result(L.best|0,V.phase==="end");
+      setTimeout(()=>playFx((L.best|0)>=2?gp.hit:gp.miss),900);
+      if(mine)addCoins(mine*5,mine+" point"+(mine>1?"s":"")+(me===V.giver?" grâce à ton indice":""));
+      if(V.phase==="end"){
+        const sc=V.ps||{},max=Math.max(...V.players.map(x=>sc[x.id]|0)),won=(sc[me]|0)===max;
+        setTimeout(()=>{playFx(won?ME.eq.win:ME.eq.lose);addCoins(won?40:15,won?"victoire":"bien joué quand même")},2600);
+      }
+    }
+    else if(prev&&(V.phase==="reveal"||V.phase==="end")){
       const L=V.last||{pts:0},gp=PROF[V.giver]||{};
       SFX.result(L.pts,V.phase==="end");
       setTimeout(()=>playFx(L.pts>=2?gp.hit:gp.miss),900);
@@ -738,17 +817,31 @@ function renderGame(){
       }
     }
   }
-  [0,1].forEach(i=>{$("n"+i).textContent=V.names[i];$("s"+i).textContent=V.scores[i];$("side"+i).classList.toggle("on",V.turn===i)});
-  const ak=JSON.stringify([V.players,V.giver,profStamp]);
-  if(ak!==avKey){avKey=ak;[0,1].forEach(t=>$("av"+t).innerHTML=V.players.filter(x=>x.team===t).map(x=>avLi(x,true)).join("")||`<li class="hint">personne</li>`)}
-  $("needle").style.visibility=V.phase==="psychic"?"hidden":"visible";
+  const ffa=V.mode==="ffa";
+  document.querySelector(".stage").classList.toggle("ffa",ffa);
+  [0,1].forEach(i=>{$("n"+i).textContent=ffa?(i?"":"Classement"):V.names[i];$("s"+i).textContent=V.scores[i];$("s"+i).hidden=ffa;$("side"+i).classList.toggle("on",!ffa&&V.turn===i)});
+  const ak=JSON.stringify([V.players,V.giver,profStamp,V.mode,V.ps,V.phase]);
+  if(ak!==avKey){avKey=ak;
+    if(ffa){const sc=V.ps||{};$("av0").innerHTML=V.players.slice().sort((a,b)=>(sc[b.id]|0)-(sc[a.id]|0)).map(x=>avLi(x,true)).join("");$("av1").innerHTML=""}
+    else [0,1].forEach(t=>$("av"+t).innerHTML=V.players.filter(x=>x.team===t).map(x=>avLi(x,true)).join("")||`<li class="hint">personne</li>`)}
+  const shown=V.phase==="reveal"||V.phase==="end";
+  if(ffa){
+    drawOthers(shown?V.players.filter(x=>V.guesses&&V.guesses[x.id]!=null).map(x=>[V.guesses[x.id],pcol(x)]):[]);
+    $("needle").style.visibility=V.phase==="guess"&&me!==V.giver?"visible":"hidden";
+    $("nt").setAttribute("fill",pcol(p));
+    if(V.guesses&&V.guesses[me]!=null&&!dragging)setNeedle(V.guesses[me]);
+  }else{
+    drawOthers([]);$("nt").setAttribute("fill","#ec3d55");
+    $("needle").style.visibility=V.phase==="psychic"?"hidden":"visible";
+    if(!dragging)setNeedle(V.needle);
+  }
   $("dial").classList.toggle("drag",canMove());
-  if(!dragging)setNeedle(V.needle);
   const clue=V.clue?`<div class="clue">« ${esc(V.clue)} »</div>`:`<div class="hint">Indice donné à voix haute.</div>`;
-  const key=JSON.stringify([V.phase,amGiver,myTurn,canMove(),V.card,V.clue,V.last,V.scores,V.giver,V.names,V.gt]);
+  const key=JSON.stringify([V.phase,amGiver,myTurn,canMove(),V.card,V.clue,V.last,V.scores,V.giver,V.names,V.gt,V.mode,(V.locked||[]).length,V.ps]);
   if(key===panelKey)return;panelKey=key;
-  let h="";
-  if(V.phase==="psychic"){
+  let h=ffa?panelFFA(p,amGiver,clue,giverN):"";
+  if(h){}
+  else if(V.phase==="psychic"){
     h=amGiver?`<h2>C'est toi l'indiceur !</h2><p>Toi seul vois la cible. Trouve un indice qui se place à cet endroit entre « ${esc(V.card[0])} » et « ${esc(V.card[1])} ».</p>
       <div class="row"><button class="btn alt sm" data-a="reroll">Autre carte</button><button class="btn alt sm" data-a="edit">Écrire ma propre carte</button></div>
       <form class="row" id="cardform" hidden><input class="f l" id="cl" maxlength="40" placeholder="À gauche" value="${esc(V.card[0])}"><input class="f r" id="cr" maxlength="40" placeholder="À droite" value="${esc(V.card[1])}"><button class="btn sm">Utiliser cette carte</button></form>
@@ -821,6 +914,7 @@ $("create").onclick=()=>{const n=myName();if(!n)return;homeErr("");$("create").d
 $("join").onclick=()=>{const n=myName();if(!n)return;const c=clean($("joincode").value,4).toUpperCase();if(!/^[A-Z]{4}$/.test(c)){homeErr("Le code fait 4 lettres.");return}homeErr("");$("create").disabled=$("join").disabled=true;joinRoom(c,n)};
 $("joincode").addEventListener("keydown",e=>{if(e.key==="Enter")$("join").click()});
 $("copy").onclick=async()=>{const url=location.origin+location.pathname+"#"+V.code;try{await navigator.clipboard.writeText(url);$("copy").textContent="Lien copié !"}catch(e){$("copy").textContent=url}setTimeout(()=>$("copy").textContent="Copier le lien d'invitation",2500)};
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>send({t:"mode",v:b.dataset.mode}));
 document.querySelectorAll("[data-team]").forEach(b=>b.onclick=()=>send({t:"team",team:+b.dataset.team}));
 [0,1].forEach(i=>$("tn"+i).addEventListener("change",e=>send({t:"teamName",i,v:e.target.value})));
 $("addpair").addEventListener("submit",e=>{e.preventDefault();const l=$("pl").value,r=$("pr").value;if(!clean(l,40)||!clean(r,40))return;send({t:"addPair",l,r});$("pl").value=$("pr").value="";$("pl").focus()});
@@ -832,6 +926,7 @@ $("panel").addEventListener("click",e=>{
   if(b)return send({t:"bet",side:b.dataset.bet||null});
   if(!a)return;
   if(a.dataset.a==="edit"){$("cardform").hidden=false;$("cl").focus();return}
+  if(a.dataset.a==="lockMine")return send({t:"lockMine",v:localNeedle});
   send({t:a.dataset.a});
 });
 $("panel").addEventListener("submit",e=>{
@@ -841,11 +936,11 @@ $("panel").addEventListener("submit",e=>{
 });
 
 const svg=$("dial");let dragging=false,lastSent=0,pendingT=null;
-function pushNeedle(){const now=Date.now();clearTimeout(pendingT);if(now-lastSent>80){lastSent=now;send({t:"needle",v:localNeedle})}else pendingT=setTimeout(pushNeedle,90)}
+function pushNeedle(){if(V&&V.mode==="ffa")return;const now=Date.now();clearTimeout(pendingT);if(now-lastSent>80){lastSent=now;send({t:"needle",v:localNeedle})}else pendingT=setTimeout(pushNeedle,90)}
 const fromPointer=e=>{const r=svg.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*400,y=(e.clientY-r.top)/r.height*236;let a=Math.atan2(212-y,200-x)*180/Math.PI;if(a<0)a=a<-90?180:0;setNeedle(a);pushNeedle()};
 svg.addEventListener("pointerdown",e=>{if(!canMove())return;dragging=true;svg.setPointerCapture(e.pointerId);fromPointer(e)});
 svg.addEventListener("pointermove",e=>{if(dragging)fromPointer(e)});
-const endDrag=()=>{if(!dragging)return;dragging=false;clearTimeout(pendingT);send({t:"needle",v:localNeedle})};
+const endDrag=()=>{if(!dragging)return;dragging=false;clearTimeout(pendingT);if(V.mode!=="ffa")send({t:"needle",v:localNeedle})};
 svg.addEventListener("pointerup",endDrag);svg.addEventListener("pointercancel",endDrag);
 svg.addEventListener("keydown",e=>{if(!canMove())return;const k={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(k){e.preventDefault();setNeedle(localNeedle+k*(e.shiftKey?5:1));pushNeedle()}});
 
